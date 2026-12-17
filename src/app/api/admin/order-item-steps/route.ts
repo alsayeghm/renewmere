@@ -80,7 +80,7 @@ export async function PATCH(request: Request) {
     .from("order_item_steps")
     .update(update)
     .eq("id", id)
-    .select("id, order_item_id, title, status, customer_prompt")
+    .select("id, order_item_id, title, status, customer_prompt, position")
     .single();
   if (error || !step) {
     return NextResponse.json({ error: "update_failed" }, { status: 500 });
@@ -124,6 +124,36 @@ export async function PATCH(request: Request) {
     // First activity on a previously untouched item — reflect that at the item level.
     if (status && status !== "not_started" && item.fulfillment_status === "not_started") {
       await admin.from("order_items").update({ fulfillment_status: "in_progress" }).eq("id", item.id);
+    }
+
+    // Advance the checklist: when a step is done, the next untouched step
+    // starts — straight to "waiting on you" (and an email) if it has a prompt.
+    if (status === "done") {
+      const { data: later } = await admin
+        .from("order_item_steps")
+        .select("id, title, status, customer_prompt, position")
+        .eq("order_item_id", item.id)
+        .gt("position", step.position)
+        .order("position", { ascending: true });
+      const next = (later ?? []).find((s) => s.status === "not_started");
+      const anyActive = (later ?? []).some((s) => s.status === "in_progress" || s.status === "waiting_on_customer");
+      if (next && !anyActive) {
+        const nextStatus = next.customer_prompt ? "waiting_on_customer" : "in_progress";
+        await admin
+          .from("order_item_steps")
+          .update({ status: nextStatus, updated_at: new Date().toISOString() })
+          .eq("id", next.id);
+        if (nextStatus === "waiting_on_customer" && customerEmail) {
+          await sendEmail(customerEmail, "We need something from you — Renewmere", {
+            html: renderStepWaitingEmail({
+              itemTitle: item.title,
+              moduleName: item.module_name,
+              stepTitle: next.title,
+              customerPrompt: next.customer_prompt!,
+            }),
+          });
+        }
+      }
     }
 
     // If every step for this item is now done, mark the item completed and tell the customer.

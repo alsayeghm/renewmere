@@ -10,19 +10,34 @@ import { REGULATIONS, REG_BADGE, CATEGORIES } from "@/lib/content";
 import { AnswerMap, ComplianceModule, ModuleResult, Question } from "@/lib/modules/types";
 import { MODULES } from "@/lib/modules";
 import { simplerRecycling } from "@/lib/modules/simplerRecycling";
-import { BILLING_LABEL, formatGBP, PLACEHOLDER_PRICE_PENCE } from "@/lib/pricing";
+import { BILLING_LABEL, formatGBP, PRICES } from "@/lib/pricing";
+import {
+  fteBandFromHeadcount,
+  getProduct,
+  MONITORING_ANNUAL_KEY,
+  MONITORING_MONTHLY_KEY,
+  priceCart,
+  productForObligation,
+  REVIEW_KEY,
+  SR_MODULE,
+  SR_PACK_KEY,
+  toCartItem,
+  type CartItem,
+} from "@/lib/catalogue";
+import { WaitlistForm } from "@/components/WaitlistForm";
+import { track } from "@/lib/track";
 
 const PENDING_KEY = "renewmere_pending_answers";
 const CHECKOUT_PENDING_KEY = "renewmere_pending_checkout";
 const CART_KEY_PREFIX = "renewmere_cart_";
 
-type CartItem = {
-  key: string;
-  moduleName: string;
-  title: string;
-  billing: "one_time" | "annual" | "recurring";
-  pricePence: number;
-};
+function loadPartner(): string | null {
+  try {
+    return localStorage.getItem("rm_partner");
+  } catch {
+    return null;
+  }
+}
 
 function SingleSelect({
   question,
@@ -129,12 +144,17 @@ function ModuleCard({
   result,
   cart,
   onToggleCart,
+  sector,
+  fteBand,
 }: {
   module: ComplianceModule;
   result: ModuleResult;
   cart: Record<string, CartItem>;
   onToggleCart: (item: CartItem) => void;
+  sector: string | null;
+  fteBand: string | null;
 }) {
+  let packButtonShown = false;
   const reg = REGULATIONS.find((r) => r.name === module.regulationName);
   return (
     <div className="rounded-lg border border-border bg-surface p-6">
@@ -161,9 +181,12 @@ function ModuleCard({
           ))}
           <div className="grid gap-3">
             {result.obligations.map((o) => {
+              const product = productForObligation(module.regulationName, o.id);
               const key = `${module.regulationName}::${o.id}`;
-              const price = PLACEHOLDER_PRICE_PENCE[o.billing];
-              const inCart = key in cart;
+              const inCart = !!product && product.key in cart;
+              const isPack = product?.key === SR_PACK_KEY;
+              const showButton = !!product && o.rag !== "green" && !(isPack && packButtonShown);
+              if (isPack && o.rag !== "green") packButtonShown = true;
               return (
                 <div key={key} className="rounded-md border border-border p-4">
                   <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
@@ -174,22 +197,19 @@ function ModuleCard({
                   </div>
                   <p className="mb-1 font-mono text-[11px] text-muted">{o.citation}</p>
                   <p className="text-sm text-muted">{o.reason}</p>
-                  {o.rag !== "green" && (
+                  <p className="mt-2 text-[11.5px] text-muted">
+                    Guidance, not legal advice. Check the current GOV.UK guidance before relying on this.
+                  </p>
+                  {o.rag !== "green" && product && showButton && (
                     <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
                       <p className="text-[13px] text-muted">
-                        {formatGBP(price)} <span className="text-muted">{BILLING_LABEL[o.billing]}</span>
+                        <span className="font-medium text-ink">{product.title}</span>{" "}
+                        {formatGBP(product.basePence)} <span>{BILLING_LABEL[product.billing]}</span>
+                        {isPack && " — covers all four Simpler Recycling obligations"}
                       </p>
                       <button
                         type="button"
-                        onClick={() =>
-                          onToggleCart({
-                            key,
-                            moduleName: module.regulationName,
-                            title: o.title,
-                            billing: o.billing,
-                            pricePence: price,
-                          })
-                        }
+                        onClick={() => onToggleCart(toCartItem(product))}
                         className={`rounded-md border px-4 py-2 text-[13px] font-semibold transition-colors ${
                           inCart
                             ? "border-[var(--living)] bg-[color-mix(in_srgb,var(--living)_12%,var(--surface))] text-[var(--living)]"
@@ -199,6 +219,19 @@ function ModuleCard({
                         {inCart ? "Added ✓ — remove" : "Add to my plan →"}
                       </button>
                     </div>
+                  )}
+                  {o.rag !== "green" && product && isPack && !showButton && (
+                    <p className="mt-3 border-t border-border pt-3 text-[13px] text-muted">
+                      Covered by the Simpler Recycling Compliance Pack above.
+                    </p>
+                  )}
+                  {o.rag !== "green" && !product && (
+                    <WaitlistForm
+                      moduleName={module.regulationName}
+                      obligation={o.title}
+                      sector={sector}
+                      fteBand={fteBand}
+                    />
                   )}
                 </div>
               );
@@ -289,6 +322,7 @@ export function Checker() {
     [otherModules],
   );
 
+  const fteBand = fteBandFromHeadcount(typeof answers.q4_headcount === "number" ? (answers.q4_headcount as number) : null);
   const recyclingSteps = useMemo(() => simplerRecycling.visibleQuestions(answers), [answers]);
   const recyclingStep = recyclingSteps[recyclingIndex];
 
@@ -339,7 +373,10 @@ export function Checker() {
               setPhase("results");
               try {
                 const savedCart = localStorage.getItem(CART_KEY_PREFIX + latestCheck.id);
-                if (savedCart) setCart(JSON.parse(savedCart));
+                if (savedCart) {
+                  const parsed = JSON.parse(savedCart) as Record<string, CartItem>;
+                  setCart(Object.fromEntries(Object.entries(parsed).filter(([k]) => getProduct(k))));
+                }
               } catch {
                 // Ignore malformed cached cart rather than block the user.
               }
@@ -354,6 +391,11 @@ export function Checker() {
 
     return () => sub.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (phase === "results") track("checker_complete", { sector: sector ?? "unknown" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase]);
 
   useEffect(() => {
     if (phase !== "results" || authState !== "authed") return;
@@ -401,6 +443,7 @@ export function Checker() {
       const next = { ...prev };
       if (item.key in next) {
         delete next[item.key];
+        if (item.key === SR_PACK_KEY) delete next[REVIEW_KEY];
       } else {
         next[item.key] = item;
       }
@@ -412,7 +455,7 @@ export function Checker() {
     const res = await fetch("/api/create-checkout-session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ items, checkId, parentOrderId }),
+      body: JSON.stringify({ items: items.map((i) => ({ key: i.key })), checkId, parentOrderId, partner: loadPartner() }),
     });
     if (!res.ok) {
       throw new Error("checkout_session_failed");
@@ -454,7 +497,7 @@ export function Checker() {
           const parsed = JSON.parse(pending);
           setSector(parsed.sector ?? null);
           setAnswers(parsed.answers ?? {});
-          setCart(parsed.cart ?? {});
+          setCart(Object.fromEntries(Object.entries((parsed.cart ?? {}) as Record<string, CartItem>).filter(([k]) => getProduct(k))));
           setCheckId(parsed.checkId ?? null);
         } catch {
           // Ignore malformed pending checkout state.
@@ -726,8 +769,21 @@ export function Checker() {
   }
 
   if (phase === "cart") {
-    const items = Object.values(cart);
-    const totals = cartTotals(items);
+    const priced = priceCart(Object.keys(cart));
+    const items = priced.ok ? priced.items : [];
+    const totals = priced.ok ? priced.totals : { one_time: 0, annual: 0, recurring: 0 };
+    const hasPack = SR_PACK_KEY in cart;
+    const monitoringKey = MONITORING_MONTHLY_KEY in cart ? MONITORING_MONTHLY_KEY : MONITORING_ANNUAL_KEY in cart ? MONITORING_ANNUAL_KEY : null;
+    function setMonitoring(key: string | null) {
+      setCart((prev) => {
+        const next = { ...prev };
+        delete next[MONITORING_MONTHLY_KEY];
+        delete next[MONITORING_ANNUAL_KEY];
+        const p = key ? getProduct(key) : undefined;
+        if (p) next[p.key] = toCartItem(p);
+        return next;
+      });
+    }
     return (
       <div className="rounded-lg border border-border bg-surface p-6">
         <p className="mb-1 font-mono text-[11px] uppercase tracking-wide text-accent">
@@ -735,9 +791,9 @@ export function Checker() {
         </p>
         <h2 className="mb-2 text-xl font-semibold text-pine">Review before you start</h2>
         <p className="mb-5 text-[14px] text-muted">
-          One-off items are paid up front before work starts. Anything ongoing (annual or
-          monthly) starts with a 7-day free trial — cancel any time before then and you
-          won&apos;t be charged.
+          One-off items are paid up front before work starts. Optional monitoring starts with
+          a {PRICES.trialDays}-day free trial (card details taken now, first charge on day 8) —
+          cancel any time before then and you won&apos;t be charged for it.
         </p>
 
         {items.length === 0 ? (
@@ -773,11 +829,63 @@ export function Checker() {
         {items.length > 0 && (
           <div className="mt-5 grid gap-1 border-t border-border pt-4 text-[14px] text-ink">
             {totals.one_time > 0 && <p>{formatGBP(totals.one_time)} one-off, paid up front</p>}
-            {totals.annual > 0 && <p>{formatGBP(totals.annual)}/year, first payment after your 7-day trial</p>}
-            {totals.recurring > 0 && <p>{formatGBP(totals.recurring)}/month, first charge after your 7-day trial</p>}
+            {totals.annual > 0 && <p>{formatGBP(totals.annual)}/year monitoring, first payment after your 7-day trial</p>}
+            {totals.recurring > 0 && <p>{formatGBP(totals.recurring)}/month monitoring, first charge after your 7-day trial</p>}
           </div>
         )}
 
+        {items.length > 0 && (
+          <div className="mt-5 grid gap-3 border-t border-border pt-4">
+            {hasPack && (
+              <label className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3">
+                <input
+                  type="checkbox"
+                  className="mt-1"
+                  checked={REVIEW_KEY in cart}
+                  onChange={() => {
+                    const p = getProduct(REVIEW_KEY);
+                    if (p) toggleCart(toCartItem(p));
+                  }}
+                />
+                <span className="text-[13.5px] text-ink">
+                  <span className="font-medium">Add Human Review</span> — a person checks your evidence and gives written
+                  feedback. Pack + Human Review {formatGBP(PRICES.packWithReview)} in total.
+                </span>
+              </label>
+            )}
+            <div className="rounded-md border border-border p-3">
+              <p className="mb-2 text-[13.5px] font-medium text-ink">
+                Add monitoring and deadline reminders? <span className="font-normal text-muted">(optional, cancel any time)</span>
+              </p>
+              <div className="flex flex-wrap gap-2 text-[13px]">
+                {[
+                  { key: null, label: "No thanks" },
+                  { key: MONITORING_MONTHLY_KEY, label: `${formatGBP(PRICES.monitoringMonthly)} / month` },
+                  { key: MONITORING_ANNUAL_KEY, label: `${formatGBP(PRICES.monitoringAnnual)} / year` },
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => setMonitoring(opt.key)}
+                    className={`rounded-md border px-3 py-1.5 ${
+                      monitoringKey === opt.key
+                        ? "border-accent bg-[color-mix(in_srgb,var(--accent)_12%,var(--surface))] text-ink"
+                        : "border-border text-ink hover:bg-surface-2"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {!priced.ok && Object.keys(cart).length > 0 && (
+          <p className="mt-4 text-[13px] text-danger">
+            Your plan has an item we can&apos;t sell yet — remove it, or join its waitlist from the results page.
+          </p>
+        )}
         {checkoutError && <p className="mt-4 text-[13px] text-danger">{checkoutError}</p>}
 
         <div className="mt-6 flex flex-wrap justify-between gap-3">
@@ -788,7 +896,7 @@ export function Checker() {
           >
             Back to results
           </button>
-          {items.length > 0 && (
+          {items.length > 0 && priced.ok && (
             <button
               type="button"
               onClick={confirmPlan}
@@ -814,7 +922,7 @@ export function Checker() {
 
     return (
       <div className="grid gap-4 pb-20">
-        <ModuleCard module={simplerRecycling} result={recyclingResult} cart={cart} onToggleCart={toggleCart} />
+        <ModuleCard module={simplerRecycling} result={recyclingResult} cart={cart} onToggleCart={toggleCart} sector={sector} fteBand={fteBand} />
 
         {flagged.length > 0 && (
           <div className="rounded-lg border border-border bg-surface p-6">
@@ -829,7 +937,7 @@ export function Checker() {
         )}
 
         {flagged.map(({ module, result }) => (
-          <ModuleCard key={module.regulationName} module={module} result={result} cart={cart} onToggleCart={toggleCart} />
+          <ModuleCard key={module.regulationName} module={module} result={result} cart={cart} onToggleCart={toggleCart} sector={sector} fteBand={fteBand} />
         ))}
 
         {clear.length > 0 && (
@@ -914,7 +1022,7 @@ export function Checker() {
           Start over
         </button>
 
-        <CartBar items={Object.values(cart)} onReview={() => setPhase("cart")} />
+        <CartBar items={(() => { const pc = priceCart(Object.keys(cart)); return pc.ok ? pc.items : Object.values(cart); })()} onReview={() => setPhase("cart")} />
       </div>
     );
   }

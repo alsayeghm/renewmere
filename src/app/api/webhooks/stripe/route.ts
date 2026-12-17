@@ -3,6 +3,8 @@ import Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { renderPlanConfirmedEmail, renderTrialEndingEmail, type EmailOrderItem } from "@/lib/email";
+import { seedStepsForOrder } from "@/lib/seedSteps";
+import { recordEvent } from "@/lib/events";
 
 const NOTIFY_TO = "hello@renewmere.com";
 
@@ -100,6 +102,16 @@ export async function POST(request: Request) {
           unassigned!.splice(unassigned!.indexOf(match), 1);
         }
       }
+
+      // Every paid item gets its checklist from the step templates — a paid
+      // order must never be an empty project.
+      const untemplated = await seedStepsForOrder(admin, orderId);
+      if (untemplated.length > 0) {
+        await sendEmail(NOTIFY_TO, "Paid item without a step template", {
+          text: `Order ${orderId} has paid items with no step template: ${untemplated.join(", ")}`,
+        });
+      }
+      await recordEvent(admin, "paid", { mode: session.mode });
 
       const { data: order } = await admin
         .from("orders")

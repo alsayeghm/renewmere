@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { GoogleButton } from "@/components/GoogleButton";
+import { track } from "@/lib/track";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -29,6 +30,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         email,
         password,
         options: {
+          data: { partner: (() => { try { return localStorage.getItem("rm_partner"); } catch { return null; } })() },
           emailRedirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}`,
         },
       });
@@ -37,6 +39,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
         setError(error.message);
         return;
       }
+      track("signup", { method: "email" });
       setMessage("Check your inbox to confirm your email, then log in.");
       return;
     }

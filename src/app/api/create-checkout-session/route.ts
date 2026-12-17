@@ -3,18 +3,12 @@ import Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { createClient as createServerClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { PLACEHOLDER_PRICE_PENCE } from "@/lib/pricing";
+import { PRICES } from "@/lib/pricing";
+import { priceCart, type CartItem } from "@/lib/catalogue";
+import { recordEvent } from "@/lib/events";
 import { BillingType } from "@/lib/modules/types";
 
-const TRIAL_DAYS = 7;
-
-type CartItem = {
-  key: string;
-  moduleName: string;
-  title: string;
-  billing: BillingType;
-  pricePence: number;
-};
+const TRIAL_DAYS = PRICES.trialDays;
 
 function cartTotals(items: CartItem[]) {
   return items.reduce(
@@ -31,7 +25,7 @@ function toLineItems(items: CartItem[]): Stripe.Checkout.SessionCreateParams.Lin
     quantity: 1,
     price_data: {
       currency: "gbp",
-      unit_amount: PLACEHOLDER_PRICE_PENCE[item.billing],
+      unit_amount: item.pricePence,
       product_data: { name: `${item.title} — ${item.moduleName}` },
       ...(item.billing === "one_time"
         ? {}
@@ -60,15 +54,23 @@ function splitIntoLegs(items: CartItem[]) {
 
 export async function POST(request: Request) {
   const body = await request.json();
-  const { items, checkId, parentOrderId } = body as {
-    items: CartItem[];
+  const { items, checkId, parentOrderId, partner } = body as {
+    items: { key: string }[];
     checkId: string | null;
     parentOrderId?: string;
+    partner?: string | null;
   };
 
   if (!Array.isArray(items) || items.length === 0) {
     return NextResponse.json({ error: "empty_cart" }, { status: 400 });
   }
+  // Authoritative pricing: only catalogue products with step templates can be
+  // bought, and every price is computed here — client-sent amounts are ignored.
+  const pricedCart = priceCart(items.map((i) => String(i.key)));
+  if (!pricedCart.ok) {
+    return NextResponse.json({ error: pricedCart.error }, { status: 400 });
+  }
+  const partnerTag = typeof partner === "string" && /^[a-z0-9_-]{1,40}$/i.test(partner) ? partner : null;
 
   const siteUrl = new URL(request.url).origin;
   const supabase = await createServerClient();
@@ -78,8 +80,7 @@ export async function POST(request: Request) {
   }
   const user = userData.user;
 
-  // Recompute prices server-side from the billing type — never trust client-sent amounts.
-  const priced = items.map((item) => ({ ...item, pricePence: PLACEHOLDER_PRICE_PENCE[item.billing] }));
+  const priced: CartItem[] = pricedCart.items;
   const { leg1, leg2 } = splitIntoLegs(priced);
   const totals = cartTotals(priced);
 
@@ -145,7 +146,7 @@ export async function POST(request: Request) {
     customer: existingCustomerId ?? undefined,
     customer_email: existingCustomerId ? undefined : user.email,
     client_reference_id: orderId,
-    metadata: { order_id: orderId!, user_id: user.id },
+    metadata: { order_id: orderId!, user_id: user.id, ...(partnerTag ? { partner: partnerTag } : {}) },
     subscription_data:
       mode === "subscription"
         ? { trial_period_days: TRIAL_DAYS, metadata: { order_id: orderId! } }
@@ -153,6 +154,12 @@ export async function POST(request: Request) {
     success_url: `${siteUrl}/check?checkout=success&order_id=${orderId}`,
     cancel_url: `${siteUrl}/check?checkout=cancelled`,
   });
+
+  if (partnerTag && !parentOrderId) {
+    // Attribution — best effort: the column arrives with migration 0015.
+    await admin.from("orders").update({ partner: partnerTag }).eq("id", orderId!);
+  }
+  await recordEvent(admin, "checkout_start", { partner: partnerTag, items: priced.length });
 
   // Clear pending_leg_items once leg 2's session is created so returning from
   // it doesn't re-trigger the same leg again (this order_id is reused in its
