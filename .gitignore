@@ -43,3 +43,6 @@ next-env.d.ts
 
 .vercel
 .env*.local
+scripts/rehearsal-results.json
+rm-start.log
+scripts/stripe-mechanics-results.json
