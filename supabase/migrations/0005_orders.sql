@@ -1,3 +1,5 @@
+-- NOTE: the shared webhook secret that used to be written here was removed from the repo (it had been committed
+-- in public). Set the real value only in the Supabase SQL editor; never commit it.
 -- Stores a customer's built-up service plan ("shopping cart") once they
 -- confirm it — one-time fixes and/or ongoing/annual services, before real
 -- Stripe billing is wired in. GoldenPass is notified by email immediately so
@@ -43,7 +45,7 @@ begin
     url := 'https://renewmere.com/api/notify-order',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'x-webhook-secret', '4a22e1e8e6850b739e5e0e92ac834b718b27bbdc2f0b0bde'
+      'x-webhook-secret', 'REPLACE_WITH_WEBHOOK_SECRET'
     ),
     body := jsonb_build_object(
       'order_id', new.id,

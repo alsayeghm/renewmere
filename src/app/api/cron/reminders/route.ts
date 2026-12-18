@@ -12,7 +12,9 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "unauthorised" }, { status: 401 });
   }
   const live = process.env.REMINDERS_LIVE === "1";
-  const now = new Date();
+  // Dry-run only: ?asOf=YYYY-MM-DD lets a rehearsal check the milestone window. Ignored when live.
+  const asOf = !live ? new URL(request.url).searchParams.get("asOf") : null;
+  const now = asOf && /^\d{4}-\d{2}-\d{2}$/.test(asOf) ? new Date(`${asOf}T00:00:00Z`) : new Date();
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
 
   // Milestones that are currently due: today is on/after the milestone date and within 3 days of it.

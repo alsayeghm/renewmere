@@ -12,6 +12,7 @@ const env = Object.fromEntries(
     return [l.slice(0, i), l.slice(i + 1).replace(/^"|"$/g, "")];
   }),
 );
+Object.assign(env, Object.fromEntries(["NEXT_PUBLIC_SUPABASE_URL","NEXT_PUBLIC_SUPABASE_ANON_KEY","SUPABASE_SERVICE_ROLE_KEY"].filter((k) => process.env[k]).map((k) => [k, process.env[k]])));
 if (!env.STRIPE_SECRET_KEY.startsWith("sk_test_")) throw new Error("refusing: not a test key");
 const BASE = process.argv[2] ?? "http://localhost:3055";
 const WHICH = process.argv[3] ?? "all";
@@ -163,7 +164,8 @@ async function scenario(name, keys, idx) {
   result.trialEnd = o2.trial_end_at;
   const { data: items } = await sb.from("order_items").select("item_key,stripe_subscription_item_id").eq("order_id", order.id);
   result.itemsMapped = items.map((i) => `${i.item_key}:${i.stripe_subscription_item_id ? "subitem" : "-"}`);
-  const { data: seeded } = await sb.from("order_item_steps").select("status,customer_prompt,order_items!inner(order_id)").eq("order_items.order_id", order.id);
+  const { data: itemRows } = await sb.from("order_items").select("id").eq("order_id", order.id);
+  const { data: seeded } = await sb.from("order_item_steps").select("status,customer_prompt").in("order_item_id", itemRows.map((r) => r.id));
   result.seededSteps = seeded.length;
   result.firstStepsActive = seeded.filter((s) => s.status !== "not_started").length;
   result.walk = await walkItems(order.id, userCookie, adminCookie);

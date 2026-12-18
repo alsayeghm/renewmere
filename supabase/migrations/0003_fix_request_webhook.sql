@@ -1,3 +1,5 @@
+-- NOTE: the shared webhook secret that used to be written here was removed from the repo (it had been committed
+-- in public). Set the real value only in the Supabase SQL editor; never commit it.
 -- Notifies Renewmere by email the moment a customer requests help fixing a
 -- compliance gap. Uses pg_net (enabled by default on Supabase) to call our
 -- own API route, which sends the email via Resend.
@@ -18,7 +20,7 @@ begin
     url := 'https://renewmere.com/api/notify-fix-request',
     headers := jsonb_build_object(
       'Content-Type', 'application/json',
-      'x-webhook-secret', 'afb45edf0873e7050cf924feffdf28425df181a5026af49b'
+      'x-webhook-secret', 'REPLACE_WITH_WEBHOOK_SECRET'
     ),
     body := jsonb_build_object(
       'obligation_id', new.obligation_id,

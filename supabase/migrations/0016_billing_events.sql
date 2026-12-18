@@ -11,6 +11,6 @@ create table if not exists public.billing_events (
   detail text,
   created_at timestamptz not null default now()
 );
-create unique index if not exists billing_events_ref_idx on public.billing_events(kind, stripe_ref) where stripe_ref is not null;
+create unique index if not exists billing_events_ref_idx on public.billing_events(kind, stripe_ref);
 alter table public.billing_events enable row level security;
 -- No policies: service-role only.

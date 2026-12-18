@@ -200,12 +200,15 @@ export async function POST(request: Request) {
       const { data: order } = await orderQuery.order("created_at", { ascending: false }).limit(1).maybeSingle();
       if (!order) break;
       await admin.from("orders").update({ payment_failed_at: new Date().toISOString() }).eq("id", order.id);
-      await admin
+      const { data: recorded } = await admin
         .from("billing_events")
         .upsert(
           { order_id: order.id, kind: "payment_failed", amount_pence: invoice.amount_due ?? null, stripe_ref: invoice.id },
           { onConflict: "kind,stripe_ref", ignoreDuplicates: true },
-        );
+        )
+        .select("id");
+      // Stripe retries and redelivers webhooks: only the first delivery notifies anyone.
+      if (!recorded || recorded.length === 0) break;
       if (invoice.customer_email) {
         await sendEmail(invoice.customer_email, "We couldn't take your Renewmere payment", {
           html: renderPaymentFailedEmail({ amountPence: invoice.amount_due ?? null }),
@@ -256,10 +259,19 @@ export async function POST(request: Request) {
       if (!order) break;
       // amount_refunded is cumulative for the charge, so it is stored as the running total.
       await admin.from("orders").update({ refunded_pence: charge.amount_refunded }).eq("id", order.id);
-      await admin
+      const { data: recordedRefund } = await admin
         .from("billing_events")
-        .insert({ order_id: order.id, kind: "refund", amount_pence: charge.amount_refunded, stripe_ref: `${charge.id}:${charge.amount_refunded}` });
-      const to = charge.billing_details?.email ?? charge.receipt_email ?? null;
+        .upsert(
+          { order_id: order.id, kind: "refund", amount_pence: charge.amount_refunded, stripe_ref: `${charge.id}:${charge.amount_refunded}` },
+          { onConflict: "kind,stripe_ref", ignoreDuplicates: true },
+        )
+        .select("id");
+      if (!recordedRefund || recordedRefund.length === 0) break;
+      let to = charge.billing_details?.email ?? charge.receipt_email ?? null;
+      if (!to && charge.customer) {
+        const customer = await stripe.customers.retrieve(charge.customer);
+        to = !customer.deleted ? customer.email : null;
+      }
       if (to) {
         await sendEmail(to, "Your Renewmere refund", { html: renderRefundEmail({ amountPence: charge.amount_refunded }) });
       }
