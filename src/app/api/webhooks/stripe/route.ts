@@ -2,21 +2,18 @@ import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { renderPlanConfirmedEmail, renderTrialEndingEmail, type EmailOrderItem } from "@/lib/email";
+import {
+  renderPlanConfirmedEmail,
+  renderTrialEndingEmail,
+  renderPaymentFailedEmail,
+  renderRefundEmail,
+  sendEmail,
+  type EmailOrderItem,
+} from "@/lib/email";
 import { seedStepsForOrder } from "@/lib/seedSteps";
 import { recordEvent } from "@/lib/events";
 
 const NOTIFY_TO = "hello@renewmere.com";
-
-async function sendEmail(to: string, subject: string, opts: { text?: string; html?: string }) {
-  const resendKey = process.env.RESEND_API_KEY;
-  if (!resendKey) return; // Not configured yet — don't fail the webhook over it.
-  await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${resendKey}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: "Renewmere <notifications@renewmere.com>", to: [to], subject, ...opts }),
-  });
-}
 
 export async function POST(request: Request) {
   const signature = request.headers.get("stripe-signature");
@@ -182,6 +179,92 @@ export async function POST(request: Request) {
           totalAnnualPence: order.total_annual_pence,
           totalRecurringPence: order.total_recurring_pence,
         }),
+      });
+      break;
+    }
+
+    case "invoice.payment_failed": {
+      const invoice = event.data.object as unknown as {
+        id: string;
+        amount_due?: number;
+        customer?: string | { id: string } | null;
+        customer_email?: string | null;
+        subscription?: string | { id: string } | null;
+        parent?: { subscription_details?: { subscription?: string | { id: string } } } | null;
+      };
+      const rawSub = invoice.subscription ?? invoice.parent?.subscription_details?.subscription ?? null;
+      const subId = typeof rawSub === "string" ? rawSub : (rawSub?.id ?? null);
+      const customerId = typeof invoice.customer === "string" ? invoice.customer : (invoice.customer?.id ?? null);
+      let orderQuery = admin.from("orders").select("id");
+      orderQuery = subId ? orderQuery.eq("stripe_subscription_id", subId) : orderQuery.eq("stripe_customer_id", customerId ?? "none");
+      const { data: order } = await orderQuery.order("created_at", { ascending: false }).limit(1).maybeSingle();
+      if (!order) break;
+      await admin.from("orders").update({ payment_failed_at: new Date().toISOString() }).eq("id", order.id);
+      await admin
+        .from("billing_events")
+        .upsert(
+          { order_id: order.id, kind: "payment_failed", amount_pence: invoice.amount_due ?? null, stripe_ref: invoice.id },
+          { onConflict: "kind,stripe_ref", ignoreDuplicates: true },
+        );
+      if (invoice.customer_email) {
+        await sendEmail(invoice.customer_email, "We couldn't take your Renewmere payment", {
+          html: renderPaymentFailedEmail({ amountPence: invoice.amount_due ?? null }),
+        });
+      }
+      await sendEmail(NOTIFY_TO, `Payment failed (order ${order.id})`, {
+        text: `Stripe invoice ${invoice.id} failed for order ${order.id}. See /admin/fulfillment.`,
+      });
+      break;
+    }
+
+    case "invoice.paid": {
+      // A later successful payment clears the failure flag.
+      const invoice = event.data.object as unknown as {
+        subscription?: string | { id: string } | null;
+        parent?: { subscription_details?: { subscription?: string | { id: string } } } | null;
+      };
+      const rawSub = invoice.subscription ?? invoice.parent?.subscription_details?.subscription ?? null;
+      const subId = typeof rawSub === "string" ? rawSub : (rawSub?.id ?? null);
+      if (subId) await admin.from("orders").update({ payment_failed_at: null }).eq("stripe_subscription_id", subId);
+      break;
+    }
+
+    case "charge.refunded": {
+      const charge = event.data.object as unknown as {
+        id: string;
+        amount_refunded: number;
+        payment_intent?: string | null;
+        customer?: string | null;
+        billing_details?: { email?: string | null };
+        receipt_email?: string | null;
+      };
+      let order: { id: string } | null = null;
+      if (charge.payment_intent) {
+        const r = await admin.from("orders").select("id").eq("stripe_payment_intent_id", charge.payment_intent).maybeSingle();
+        order = r.data;
+      }
+      if (!order && charge.customer) {
+        const r = await admin
+          .from("orders")
+          .select("id")
+          .eq("stripe_customer_id", charge.customer)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        order = r.data;
+      }
+      if (!order) break;
+      // amount_refunded is cumulative for the charge, so it is stored as the running total.
+      await admin.from("orders").update({ refunded_pence: charge.amount_refunded }).eq("id", order.id);
+      await admin
+        .from("billing_events")
+        .insert({ order_id: order.id, kind: "refund", amount_pence: charge.amount_refunded, stripe_ref: `${charge.id}:${charge.amount_refunded}` });
+      const to = charge.billing_details?.email ?? charge.receipt_email ?? null;
+      if (to) {
+        await sendEmail(to, "Your Renewmere refund", { html: renderRefundEmail({ amountPence: charge.amount_refunded }) });
+      }
+      await sendEmail(NOTIFY_TO, `Refund recorded (order ${order.id})`, {
+        text: `Refund total ${charge.amount_refunded} pence on charge ${charge.id}, order ${order.id}.`,
       });
       break;
     }

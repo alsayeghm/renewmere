@@ -33,6 +33,12 @@ function escapeHtml(s: string): string {
 }
 
 export async function sendEmail(to: string, subject: string, opts: { text?: string; html?: string }) {
+  // Capture mode (rehearsals/previews): write the email to a file, send nothing.
+  if (process.env.EMAIL_CAPTURE_FILE) {
+    const { appendFileSync } = await import("node:fs");
+    appendFileSync(process.env.EMAIL_CAPTURE_FILE, JSON.stringify({ to, subject, ...opts, at: new Date().toISOString() }) + "\n");
+    return;
+  }
   const resendKey = process.env.RESEND_API_KEY;
   if (!resendKey) return; // Not configured yet — don't fail the caller over it.
   await fetch("https://api.resend.com/emails", {
@@ -382,6 +388,41 @@ export function renderReminderEmail(opts: { daysLeft: number; deadlineLabel: str
     badgeColor: COLORS.accent,
     badgeSurface: COLORS.accentSurface,
     heading: "Simpler Recycling deadline reminder",
+    bodyHtml,
+  });
+}
+
+export function renderPaymentFailedEmail(opts: { amountPence: number | null }): string {
+  const bodyHtml = `
+    <p style="margin:0 0 16px;font-size:14px;color:${COLORS.ink};line-height:1.6;">
+      We couldn't take your latest payment${opts.amountPence ? ` of ${formatGBP(opts.amountPence)}` : ""}. Your card may have expired or been declined.
+    </p>
+    <p style="margin:0 0 24px;font-size:14px;color:${COLORS.muted};line-height:1.6;">
+      Please update your card from your dashboard. We'll try again automatically, and your plan stays in place meanwhile.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:6px;background:${COLORS.accent};">
+      <a href="https://renewmere.com/dashboard" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">Update payment method →</a>
+    </td></tr></table>`;
+  return renderEmailShell({
+    badgeLabel: "Payment failed",
+    badgeColor: COLORS.danger ?? COLORS.accent,
+    badgeSurface: COLORS.accentSurface,
+    heading: "We couldn't take your payment",
+    bodyHtml,
+  });
+}
+
+export function renderRefundEmail(opts: { amountPence: number }): string {
+  const bodyHtml = `
+    <p style="margin:0 0 16px;font-size:14px;color:${COLORS.ink};line-height:1.6;">
+      We've refunded ${formatGBP(opts.amountPence)} to your original payment method. It usually appears within 5 to 10 working days, depending on your bank.
+    </p>
+    <p style="margin:0;font-size:13px;color:${COLORS.muted};line-height:1.6;">Questions? Reply to this email or write to hello@renewmere.com.</p>`;
+  return renderEmailShell({
+    badgeLabel: "Refund issued",
+    badgeColor: COLORS.living,
+    badgeSurface: COLORS.livingSurface,
+    heading: "Your refund is on its way",
     bodyHtml,
   });
 }

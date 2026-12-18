@@ -28,6 +28,7 @@ export type FulfillmentRow = {
   steps: StepRow[];
   created_at: string;
   order_status: string;
+  billing_flag?: string | null;
   customer_email: string;
 };
 
@@ -433,6 +434,11 @@ function Row({ item, onUpdate }: { item: FulfillmentRow; onUpdate: (id: string, 
           <span className="rounded-full bg-surface-2 px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-muted">
             {item.order_status}
           </span>
+          {item.billing_flag && (
+            <span className="rounded-full bg-danger-surface px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-danger">
+              {item.billing_flag}
+            </span>
+          )}
         </div>
       </div>
 

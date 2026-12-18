@@ -2,7 +2,7 @@ import { PageFrame, H2, GUIDANCE_NOTE } from "@/components/PageFrame";
 import { MODULE_COUNT, OBLIGATION_COUNT } from "@/lib/catalogue";
 import { REGULATIONS } from "@/lib/content";
 import { GUIDANCE_CHECKED } from "@/lib/deadline";
-import { GOVUK_SR_URL, GOVUK_SR_LABEL, WRAP_URL, WRAP_LABEL } from "@/lib/sectorPages";
+import { GOVUK_SR_URL, GOVUK_SR_LABEL, GOVUK_WASTE_URL, GOVUK_WASTE_LABEL } from "@/lib/sectorPages";
 
 export const metadata = {
   title: "Methodology and sources — Renewmere",
@@ -42,7 +42,7 @@ export default function Methodology() {
         <H2>Primary sources</H2>
         <ul className="grid gap-1 text-muted">
           <li><a className="underline" href={GOVUK_SR_URL}>{GOVUK_SR_LABEL}</a></li>
-          <li><a className="underline" href={WRAP_URL}>{WRAP_LABEL}</a></li>
+          <li><a className="underline" href={GOVUK_WASTE_URL}>{GOVUK_WASTE_LABEL}</a></li>
           <li>The Separation of Waste (England) Regulations and the Environmental Protection Act 1990 (as amended), on legislation.gov.uk.</li>
         </ul>
         <p className="mt-2 text-[13px] text-muted">Per-obligation citations are shown inside each result.</p>

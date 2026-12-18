@@ -16,6 +16,9 @@ const FAQS: [string, string][] = [
   ["What does the Compliance Pack cost?", `${formatGBP(PRICES.pack)} one-off, or ${formatGBP(PRICES.packWithReview)} with a human review of your evidence.`],
   ["Is there a free trial?", `Monitoring has a ${PRICES.trialDays}-day free trial. We take card details up front and the first charge is on day ${PRICES.trialDays + 1}. Cancel before then and you pay nothing.`],
   ["How do I cancel?", "From your account page, any time. You can also cancel a single item without cancelling everything."],
+  ["Do you arrange my waste collection?", "No. We help you specify, question and evidence your arrangement. The contract is between you and your collector."],
+  ["My headcount changes through the year. Which date applies?", "Count full-time equivalents across the whole business, with part-timers as a fraction based on hours. If you are close to 10, check GOV.UK's counting rules and consider the Human Review."],
+  ["Is this legal advice?", "No. It is guidance based on cited, dated GOV.UK sources. For a binding view, ask your local authority, the Environment Agency or a solicitor."],
   ["Who sees my data?", "GoldenPass Ltd, the data controller. We do not run advertising cookies or retargeting pixels."],
   ["How do I contact you?", "Use the contact page or email hello@renewmere.com."],
 ];

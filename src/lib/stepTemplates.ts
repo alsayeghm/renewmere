@@ -147,6 +147,27 @@ export const STEP_TEMPLATES: Record<string, StepTemplate[]> = {
       customer_prompt:
         "Do you own or operate a licensed landfill site, or dispose of waste into your own land or quarry void under an environmental permit, rather than using a waste contractor?",
     },
+    {
+      title: "Check your HMRC registration",
+      description:
+        "Operators of taxable disposal sites must be registered with HMRC for Landfill Tax. We check what you hold against the GOV.UK guidance on registering and accounting for the tax.",
+      customer_prompt:
+        "Are you registered with HMRC for Landfill Tax? If yes, send your registration number or the date you registered. If you are unsure, say so.",
+    },
+    {
+      title: "Review how waste is classified and recorded",
+      description:
+        "Waste disposed of is charged at a standard or lower rate depending on what it is, and the rates change each April. We review how you classify loads and what records you keep, using the current GOV.UK rates.",
+      customer_prompt:
+        "How do you record the type and weight of waste received or disposed of at the site (weighbridge tickets, waste transfer notes, a software system)? Describe it, or attach a sample record.",
+    },
+    {
+      title: "Returns and payment calendar",
+      description:
+        "Returns are due on a regular cycle set by HMRC. We set out your cycle and the evidence to keep so returns and payments are on time.",
+      customer_prompt:
+        "When did you last file a Landfill Tax return, and are any returns overdue? Tell us the date.",
+    },
   ],
   "Contaminated Land Regime, EPA 1990 Part 2A::O1": [
     {
@@ -156,6 +177,25 @@ export const STEP_TEMPLATES: Record<string, StepTemplate[]> = {
       customer_prompt:
         "Are you buying, selling, leasing or developing your site? Do you know of heavy industrial use, fuel or chemical storage, or landfilling at the site, by you or a previous occupier?",
     },
+    {
+      title: "Gather what you already hold",
+      description:
+        "Survey reports, previous environmental searches, planning conditions, tank or storage records and lease clauses on contamination all matter. We list what to collect so nothing is missed.",
+      customer_prompt:
+        "Do you hold any environmental reports, ground investigation, tank or fuel storage records, or lease clauses about contamination? Attach what you have, or say none.",
+    },
+    {
+      title: "Risk summary and next-step options",
+      description:
+        "We summarise the risk indicators from your answers and explain the usual options: a desk-study by a qualified consultant, asking the seller or landlord for reports, or contacting your local authority. This is guidance, not a site assessment.",
+    },
+    {
+      title: "Record your decision",
+      description:
+        "Record what you decided and why, and keep it with the property file. This is the evidence you would show a buyer, lender or the local authority.",
+      customer_prompt:
+        "Tell us what you decided to do (for example commission a desk study, ask for reports, accept the risk) and the date.",
+    },
   ],
   "Plastic Packaging Tax::O2": [
     {
@@ -164,6 +204,13 @@ export const STEP_TEMPLATES: Record<string, StepTemplate[]> = {
         "Single-use plastic cutlery, balloon sticks and polystyrene food and drink containers are banned in England. Plastic plates, bowls and trays are restricted unless sold business-to-business or used as packaging for pre-filled food.",
       customer_prompt:
         "Do you supply single-use plastic cutlery, plates, bowls, trays, balloon sticks or polystyrene food or drink containers to customers? If only plates, bowls or trays, are they sold business-to-business or used as packaging for pre-filled food?",
+    },
+    {
+      title: "Check supplier stock and orders",
+      description:
+        "Banned items often come in through regular supplier orders. We check your current stock and standing orders against the list.",
+      customer_prompt:
+        "Send your most recent supplier order or product list for takeaway and catering items, or list the items and suppliers.",
     },
     {
       title: "Switch to compliant alternatives",

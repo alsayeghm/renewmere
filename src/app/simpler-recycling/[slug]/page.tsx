@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PageFrame, H2, CtaLink, GUIDANCE_NOTE } from "@/components/PageFrame";
-import { SECTOR_PAGES, getSectorPage, GOVUK_SR_URL, GOVUK_SR_LABEL, WRAP_URL, WRAP_LABEL } from "@/lib/sectorPages";
+import { COMMON_COLLECTOR_QUESTIONS, COMMON_EVIDENCE, COMMON_MISTAKES, SECTOR_PAGES, getSectorPage, GOVUK_SR_URL, GOVUK_SR_LABEL, GOVUK_WASTE_URL, GOVUK_WASTE_LABEL } from "@/lib/sectorPages";
 import { GUIDANCE_CHECKED, MICRO_DEADLINE_LABEL } from "@/lib/deadline";
 
 export function generateStaticParams() {
@@ -38,6 +38,13 @@ export default async function SectorPage({ params }: { params: Promise<{ slug: s
         </p>
       </div>
       <div>
+        <H2>Which date applies to you?</H2>
+        <p className="text-muted">
+          Headcount means full-time equivalent employees across the whole business, not per site. {s.fteExample}{" "}
+          Volunteers, contractors and self-employed people do not count.
+        </p>
+      </div>
+      <div>
         <H2>What to separate</H2>
         <ul className="grid gap-2 text-muted">
           {s.wasteStreams.map((w) => (
@@ -53,12 +60,36 @@ export default async function SectorPage({ params }: { params: Promise<{ slug: s
           ))}
         </ul>
       </div>
-      <CtaLink href="/pre-check">Get my 60-second headline →</CtaLink>
+      <div>
+        <H2>Questions to ask your waste collector</H2>
+        <ul className="grid gap-2 text-muted">
+          {COMMON_COLLECTOR_QUESTIONS.map((q) => (
+            <li key={q}>• {q}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <H2>Evidence to keep</H2>
+        <ul className="grid gap-2 text-muted">
+          {COMMON_EVIDENCE.map((q) => (
+            <li key={q}>• {q}</li>
+          ))}
+        </ul>
+      </div>
+      <div>
+        <H2>Common mistakes</H2>
+        <ul className="grid gap-2 text-muted">
+          {COMMON_MISTAKES.map((q) => (
+            <li key={q}>• {q}</li>
+          ))}
+        </ul>
+      </div>
+      <CtaLink href="/pre-check">Check my business, 60 seconds →</CtaLink>
       <div className="text-[12.5px] text-muted">
         <p className="mb-1">Sources (checked {GUIDANCE_CHECKED}):</p>
         <ul className="grid gap-1">
           <li><a className="underline" href={GOVUK_SR_URL}>{GOVUK_SR_LABEL}</a></li>
-          <li><a className="underline" href={WRAP_URL}>{WRAP_LABEL}</a></li>
+          <li><a className="underline" href={GOVUK_WASTE_URL}>{GOVUK_WASTE_LABEL}</a></li>
         </ul>
         <p className="mt-2">{GUIDANCE_NOTE}</p>
       </div>

@@ -1,3 +1,7 @@
+import { MODULES } from "@/lib/modules";
+
+const SR_QUESTION_COUNT = MODULES.find((m) => m.regulationName === "Separation of Waste (England) Regulations")?.questions.length ?? 0;
+
 export const PREVIEW = [
   { id: "O1", title: "Food waste separated", rag: "green" as const },
   { id: "O2", title: "Dry recyclables separated", rag: "amber" as const },
@@ -20,9 +24,9 @@ export const STATS = [
   },
   {
     n: "02",
-    value: "30",
-    label: "question tree",
-    detail: "built from the actual Separation of Waste regulations.",
+    value: String(SR_QUESTION_COUNT),
+    label: "questions at most",
+    detail: "a branching set built from the Separation of Waste regulations; you only see the ones that apply to you.",
   },
   {
     n: "03",

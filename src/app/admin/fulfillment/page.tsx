@@ -43,6 +43,22 @@ export default async function AdminFulfillmentPage() {
     }
   }
 
+  // Payment-failed / refund flags (columns arrive with migration 0016; best effort so the page never breaks).
+  const billingFlags: Record<string, string> = {};
+  const orderIds = [...new Set((items ?? []).map((i) => i.orders?.id).filter(Boolean))] as string[];
+  if (orderIds.length > 0) {
+    const { data: flagged } = await admin
+      .from("orders")
+      .select("id, payment_failed_at, refunded_pence")
+      .in("id", orderIds);
+    for (const o of flagged ?? []) {
+      const parts: string[] = [];
+      if (o.payment_failed_at) parts.push("Payment failed");
+      if (o.refunded_pence > 0) parts.push(`Refunded £${(o.refunded_pence / 100).toFixed(2)}`);
+      if (parts.length) billingFlags[o.id] = parts.join(" · ");
+    }
+  }
+
   const itemIds = (items ?? []).map((i) => i.id);
 
   const [{ data: steps }, { data: files }] = await Promise.all([
@@ -93,6 +109,7 @@ export default async function AdminFulfillmentPage() {
     steps: stepsByItem[i.id] ?? [],
     created_at: i.created_at,
     order_status: i.orders?.status ?? "unknown",
+    billing_flag: billingFlags[i.orders?.id ?? ""] ?? null,
     customer_email: i.orders?.user_id ? (emailMap[i.orders.user_id] ?? "unknown") : "unknown",
   }));
 
