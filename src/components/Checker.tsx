@@ -154,7 +154,9 @@ function ModuleCard({
   sector: string | null;
   fteBand: string | null;
 }) {
-  let packButtonShown = false;
+  const firstPackObligationId = result.obligations.find(
+    (o) => o.rag !== "green" && productForObligation(module.regulationName, o.id)?.key === SR_PACK_KEY,
+  )?.id;
   const reg = REGULATIONS.find((r) => r.name === module.regulationName);
   return (
     <div className="rounded-lg border border-border bg-surface p-6">
@@ -185,8 +187,7 @@ function ModuleCard({
               const key = `${module.regulationName}::${o.id}`;
               const inCart = !!product && product.key in cart;
               const isPack = product?.key === SR_PACK_KEY;
-              const showButton = !!product && o.rag !== "green" && !(isPack && packButtonShown);
-              if (isPack && o.rag !== "green") packButtonShown = true;
+              const showButton = !!product && o.rag !== "green" && (!isPack || o.id === firstPackObligationId);
               return (
                 <div key={key} className="rounded-md border border-border p-4">
                   <div className="mb-1 flex flex-wrap items-center justify-between gap-2">

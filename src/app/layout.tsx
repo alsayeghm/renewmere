@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Archivo } from "next/font/google";
 import "./globals.css";
+import { PartnerCapture } from "@/components/PartnerCapture";
 
 const archivo = Archivo({
   variable: "--font-archivo",
@@ -9,6 +10,8 @@ const archivo = Archivo({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://renewmere.com"),
+  alternates: { canonical: "/" },
   title: "Renewmere — UK Environmental Compliance",
   description:
     "Know exactly where your business stands on UK environmental regulation, starting with a free Simpler Recycling checker.",
@@ -20,7 +23,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${archivo.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col"><PartnerCapture />{children}</body>
     </html>
   );
 }

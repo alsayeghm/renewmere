@@ -311,3 +311,77 @@ export function renderItemCompletedEmail(opts: { itemTitle: string; moduleName: 
     bodyHtml,
   });
 }
+
+// ---- Marketing-adjacent emails (pre-check plan + deadline reminders) ----
+
+export function unsubscribeUrl(token: string): string {
+  return `https://renewmere.com/unsubscribe?token=${encodeURIComponent(token)}`;
+}
+
+function unsubscribeFooter(token: string): string {
+  return `<p style="margin:28px 0 0;font-size:11.5px;color:${COLORS.muted};border-top:1px solid ${COLORS.border};padding-top:16px;line-height:1.6;">
+      Guidance, not legal advice. Sent by GoldenPass Ltd (company no. 15877279), trading as Renewmere, 128 City Road, London EC1V 2NX.
+      You asked for this email. <a href="${unsubscribeUrl(token)}" style="color:${COLORS.muted};">Unsubscribe in one click</a>.
+    </p>`;
+}
+
+export function renderPlanEmail(opts: {
+  headline: string;
+  sector: string;
+  deadlineLabel: string;
+  remindersOptIn: boolean;
+  unsubToken: string;
+}): string {
+  const bodyHtml = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;background:${COLORS.accentSurface};border-radius:8px;">
+      <tr><td style="padding:16px;">
+        <div style="font-size:15px;font-weight:700;color:${COLORS.ink};">${escapeHtml(opts.headline)}</div>
+        <div style="font-size:12.5px;color:${COLORS.muted};margin-top:4px;">${escapeHtml(opts.sector)} &middot; deadline ${escapeHtml(opts.deadlineLabel)}</div>
+      </td></tr>
+    </table>
+    <p style="margin:0 0 12px;font-size:14px;color:${COLORS.ink};line-height:1.6;"><strong>Your next four steps</strong></p>
+    <ol style="margin:0 0 20px;padding-left:20px;font-size:13.5px;color:${COLORS.ink};line-height:1.8;">
+      <li>Walk through your waste: what goes in the bin today, by stream.</li>
+      <li>Check you can separate food, paper/card, and plastic/metal/glass, plus general waste.</li>
+      <li>Ask your waste collector what they will collect and when it starts.</li>
+      <li>Brief your staff and put up bin signage.</li>
+    </ol>
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:6px;background:${COLORS.accent};">
+      <a href="https://renewmere.com/check" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">Run the full free checker →</a>
+    </td></tr></table>
+    <p style="margin:20px 0 0;font-size:13px;color:${COLORS.muted};line-height:1.6;">${
+      opts.remindersOptIn
+        ? "You also asked for deadline reminders: we'll email you 90, 30 and 7 days before the deadline."
+        : "You did not ask for reminders, so this is the only email you will get from us on this."
+    }</p>
+    ${unsubscribeFooter(opts.unsubToken)}`;
+  return renderEmailShell({
+    badgeLabel: "Your plan",
+    badgeColor: COLORS.accent,
+    badgeSurface: COLORS.accentSurface,
+    heading: "Your Simpler Recycling plan",
+    bodyHtml,
+  });
+}
+
+export function renderReminderEmail(opts: { daysLeft: number; deadlineLabel: string; unsubToken: string }): string {
+  const bodyHtml = `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;background:${COLORS.accentSurface};border-radius:8px;">
+      <tr><td style="padding:16px;font-size:15px;font-weight:700;color:${COLORS.ink};">${opts.daysLeft} days until ${escapeHtml(opts.deadlineLabel)}</td></tr>
+    </table>
+    <p style="margin:0 0 20px;font-size:14px;color:${COLORS.ink};line-height:1.6;">
+      From that date, English workplaces with fewer than 10 full-time equivalent staff must separate their waste for recycling.
+      If you haven't yet, now is the time to check where you stand.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="border-radius:6px;background:${COLORS.accent};">
+      <a href="https://renewmere.com/check" style="display:inline-block;padding:12px 22px;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;">Check my status →</a>
+    </td></tr></table>
+    ${unsubscribeFooter(opts.unsubToken)}`;
+  return renderEmailShell({
+    badgeLabel: "Deadline reminder",
+    badgeColor: COLORS.accent,
+    badgeSurface: COLORS.accentSurface,
+    heading: "Simpler Recycling deadline reminder",
+    bodyHtml,
+  });
+}

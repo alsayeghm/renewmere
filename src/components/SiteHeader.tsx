@@ -7,7 +7,9 @@ import { Logo } from "@/components/Logo";
 import { createClient } from "@/lib/supabase/client";
 
 const NAV_LINKS = [
+  { href: "/simpler-recycling", label: "Deadline" },
   { href: "/how-it-works", label: "How it works" },
+  { href: "/pricing", label: "Pricing" },
   { href: "/regulations", label: "Regulations" },
   { href: "/coming-soon", label: "Coming soon" },
 ];

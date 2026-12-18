@@ -97,6 +97,62 @@ export function SiteFooter() {
                   Coming into force
                 </Link>
               </li>
+              <li>
+                <Link
+                  href="/pricing"
+                  className="text-[13.5px] text-muted transition-colors hover:text-ink"
+                >
+                  Pricing
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/simpler-recycling"
+                  className="text-[13.5px] text-muted transition-colors hover:text-ink"
+                >
+                  Simpler Recycling deadline
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/sample-report"
+                  className="text-[13.5px] text-muted transition-colors hover:text-ink"
+                >
+                  Sample report
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/methodology"
+                  className="text-[13.5px] text-muted transition-colors hover:text-ink"
+                >
+                  Methodology
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/faq"
+                  className="text-[13.5px] text-muted transition-colors hover:text-ink"
+                >
+                  FAQ
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/about"
+                  className="text-[13.5px] text-muted transition-colors hover:text-ink"
+                >
+                  About
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/contact"
+                  className="text-[13.5px] text-muted transition-colors hover:text-ink"
+                >
+                  Contact
+                </Link>
+              </li>
             </ul>
             <Link
               href="/check"

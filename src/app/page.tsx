@@ -71,10 +71,10 @@ export default function Home() {
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link
-                  href="/check"
+                  href="/pre-check"
                   className="rounded-md bg-accent px-6 py-3 text-[13px] font-semibold text-white transition-opacity hover:opacity-90"
                 >
-                  Start the free check →
+                  Start the free 60-second check →
                 </Link>
                 <Link
                   href="/how-it-works"

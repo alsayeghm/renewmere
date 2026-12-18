@@ -281,8 +281,8 @@ export const REGULATIONS = [
 export const UPCOMING = [
   {
     name: "Mandatory Digital Waste Tracking — waste sites",
-    date: "1 Oct 2026",
-    note: "Digital tracking replaces paper waste transfer notes for permitted waste-receiving sites in England.",
+    date: "From 1 Oct 2026",
+    note: "Digital tracking replaces paper waste transfer notes for permitted waste-receiving sites in England. Phasing applies; check GOV.UK for the current stage.",
   },
   {
     name: "Packaging EPR eco-modulation fees",
