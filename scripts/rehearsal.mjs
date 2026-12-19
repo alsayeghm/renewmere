@@ -20,7 +20,11 @@ const stripe = new Stripe(env.STRIPE_SECRET_KEY);
 const sb = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const ref = new URL(env.NEXT_PUBLIC_SUPABASE_URL).hostname.split(".")[0];
 const PASSWORD = "Rh-" + Math.random().toString(36).slice(2) + "A1!";
-const ADMIN_EMAIL = "wafrassist+rhadmin@gmail.com";
+// Against a real project, set REHEARSAL_EMAIL to an EXISTING test account: it then plays both customer and admin,
+// so no new auth user is created (production triggers send a welcome email for every new user).
+const SINGLE = process.env.REHEARSAL_EMAIL;
+const ADMIN_EMAIL = SINGLE ?? "wafrassist+rhadmin@gmail.com";
+const RUN_STARTED = new Date().toISOString();
 
 const PACK = "pack::simpler-recycling", REVIEW = "addon::human-review";
 const MON_M = "monitoring::monthly", MON_A = "monitoring::annual";
@@ -51,7 +55,13 @@ async function sessionCookie(email) {
   return parts.length === 1 ? `${name}=${parts[0]}` : parts.map((p, i) => `${name}.${i}=${p}`).join("; ");
 }
 
+const ensured = new Map();
+// Set the password only once per run: changing it again revokes existing sessions on real Supabase.
 async function ensureUser(email) {
+  if (!ensured.has(email)) ensured.set(email, await createOrReset(email));
+  return ensured.get(email);
+}
+async function createOrReset(email) {
   const { data } = await sb.auth.admin.listUsers({ perPage: 1000 });
   const ex = data.users.find((u) => u.email === email);
   if (ex) {
@@ -139,7 +149,7 @@ async function walkItems(orderId, userCookie, adminCookie) {
 }
 
 async function scenario(name, keys, idx) {
-  const email = `wafrassist+rh${idx}@gmail.com`;
+  const email = SINGLE ?? `wafrassist+rh${idx}@gmail.com`;
   const uid = await ensureUser(email);
   const userCookie = await sessionCookie(email);
   await ensureUser(ADMIN_EMAIL);
@@ -169,6 +179,15 @@ async function scenario(name, keys, idx) {
   result.seededSteps = seeded.length;
   result.firstStepsActive = seeded.filter((s) => s.status !== "not_started").length;
   result.walk = await walkItems(order.id, userCookie, adminCookie);
+  // The pages a customer and an admin actually see for this order.
+  const page = async (path, cookie) => {
+    const res = await fetch(BASE + path, { headers: { cookie }, redirect: "manual" });
+    const html = (await res.text()).replace(/&amp;/g, "&").replace(/&#x27;/g, "'");
+    const titles = lineItems.map((l) => l.description.split(" — ")[0]);
+    return `${res.status} titlesShown=${titles.filter((t) => html.includes(t)).length}/${titles.length}`;
+  };
+  result.dashboardPage = await page("/dashboard", userCookie);
+  result.adminPage = await page("/admin/fulfillment", adminCookie);
   // Per-item cancel on any recurring item
   const rec = items.find((i) => i.stripe_subscription_item_id);
   if (rec) {
@@ -182,7 +201,7 @@ async function scenario(name, keys, idx) {
 }
 
 async function abandoned() {
-  const email = "wafrassist+rh9@gmail.com";
+  const email = SINGLE ?? "wafrassist+rh9@gmail.com";
   const uid = await ensureUser(email);
   const cookie = await sessionCookie(email);
   const created = await api("/api/create-checkout-session", cookie, "POST", { items: [{ key: PACK }], checkId: null });
@@ -199,7 +218,7 @@ async function abandoned() {
 }
 
 async function gating() {
-  const email = "wafrassist+rh9@gmail.com";
+  const email = SINGLE ?? "wafrassist+rh9@gmail.com";
   await ensureUser(email);
   const cookie = await sessionCookie(email);
   const bad = await api("/api/create-checkout-session", cookie, "POST", { items: [{ key: "Hazardous waste::O1" }], checkId: null });
@@ -216,5 +235,13 @@ for (const [name, keys] of Object.entries(SCENARIOS)) {
   idx++;
 }
 if (WHICH === "all" || WHICH === "abandoned") results.push(await abandoned());
+if (SINGLE) {
+  // Remove only the orders this run created (items and steps cascade).
+  const uid = await ensureUser(SINGLE);
+  const { data: mine } = await sb.from("orders").select("id").eq("user_id", uid).gte("created_at", RUN_STARTED);
+  const ids = (mine ?? []).map((o) => o.id);
+  const { error } = ids.length ? await sb.from("orders").delete().in("id", ids) : { error: null };
+  results.push({ name: "cleanup", runStarted: RUN_STARTED, ordersRemoved: ids.length, error: error?.message ?? null });
+}
 fs.writeFileSync("scripts/rehearsal-results.json", JSON.stringify(results, null, 2));
 console.log(JSON.stringify(results, null, 2));

@@ -47,3 +47,4 @@ scripts/rehearsal-results.json
 rm-start.log
 scripts/stripe-mechanics-results.json
 scripts/funnel-results.json
+.rotation/

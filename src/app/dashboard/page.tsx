@@ -52,6 +52,10 @@ export default async function DashboardPage() {
     }
   }
 
+  // Checks saved in the original single-module format have no `modules` array; showing them would crash the page.
+  const latest = checks?.[0] as LatestCheck | undefined;
+  const latestCheck = latest && Array.isArray(latest.result?.modules) ? latest : null;
+
   const orderRows = (orders ?? []).map((o) => ({
     ...o,
     order_items: (o.order_items ?? []).map((i) => ({
@@ -66,7 +70,7 @@ export default async function DashboardPage() {
       <section className="mx-auto max-w-5xl px-6 py-14">
         <Dashboard
           orders={orderRows as unknown as OrderRow[]}
-          latestCheck={(checks?.[0] as LatestCheck) ?? null}
+          latestCheck={latestCheck}
           profile={(profile as CustomerProfile) ?? null}
           email={userData.user.email ?? ""}
         />

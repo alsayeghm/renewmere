@@ -368,8 +368,10 @@ export function Checker() {
             .then(({ data: latestCheck }) => {
               if (!latestCheck) return;
               const result = latestCheck.result as { sector?: string } | null;
+              // Checks saved in the original single-module format have no sector: start fresh instead.
+              if (!result?.sector) return;
               setAnswers(latestCheck.answers as AnswerMap);
-              setSector(result?.sector ?? null);
+              setSector(result.sector);
               setCheckId(latestCheck.id);
               setPhase("results");
               try {
